@@ -15,7 +15,9 @@ export default defineSchema({
 
   photos: defineTable({
     album: albumValidator,
-    storageId: v.id("_storage"),
+    key: v.optional(v.string()),
+    thumbKey: v.optional(v.string()),
+    storageId: v.optional(v.id("_storage")),
     thumbId: v.optional(v.id("_storage")),
     width: v.number(),
     height: v.number(),
@@ -23,5 +25,6 @@ export default defineSchema({
     uploaderName: v.string(),
   })
     .index("by_album", ["album"])
+    .index("by_key", ["key"])
     .index("by_storage", ["storageId"]),
 });

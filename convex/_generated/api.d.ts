@@ -12,6 +12,7 @@ import type * as auth from "../auth.js";
 import type * as http from "../http.js";
 import type * as photos from "../photos.js";
 import type * as profiles from "../profiles.js";
+import type * as ticket from "../ticket.js";
 
 import type {
   ApiFromModules,
@@ -24,6 +25,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   photos: typeof photos;
   profiles: typeof profiles;
+  ticket: typeof ticket;
 }>;
 
 /**

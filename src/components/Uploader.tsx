@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import { useConvexAuth, useMutation } from "convex/react";
 import { ConvexError } from "convex/values";
 import { api } from "../../convex/_generated/api";
-import type { Id } from "../../convex/_generated/dataModel";
 import type { Album } from "../config";
 import { prepareImage } from "../lib/images";
 import { GoogleButton } from "./GoogleButton";
@@ -23,31 +22,45 @@ const CONCURRENCY = 2;
 
 export function Uploader({ album, albumLabel, canUpload }: UploaderProps) {
   const { isAuthenticated } = useConvexAuth();
-  const generateUploadUrl = useMutation(api.photos.generateUploadUrl);
+  const issue = useMutation(api.photos.issue);
   const save = useMutation(api.photos.save);
   const input = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  const post = async (blob: Blob) => {
-    const url = await generateUploadUrl();
-    const res = await fetch(url, {
+  const post = async (blob: Blob, ticket: string, uploadUrl: string, target: Album, thumb: boolean) => {
+    const res = await fetch(uploadUrl, {
       method: "POST",
-      headers: { "Content-Type": blob.type || "image/jpeg" },
+      headers: {
+        "Content-Type": blob.type || "image/jpeg",
+        "x-ticket": ticket,
+        "x-album": target,
+        ...(thumb ? { "x-variant": "thumb" } : {}),
+      },
       body: blob,
     });
-    if (!res.ok) throw new Error("upload failed");
-    const { storageId } = (await res.json()) as { storageId: Id<"_storage"> };
-    return storageId;
+    if (!res.ok) {
+      let detail = "No se pudo subir la foto.";
+      try {
+        const body = (await res.json()) as { error?: string };
+        if (body.error) detail = body.error;
+      } catch {
+        /* the worker answered without JSON */
+      }
+      throw new Error(detail);
+    }
+    const { key } = (await res.json()) as { key: string };
+    return key;
   };
 
   const uploadOne = async (file: File, target: Album) => {
     const img = await prepareImage(file);
-    const [storageId, thumbId] = await Promise.all([
-      post(img.full),
-      img.thumb ? post(img.thumb) : Promise.resolve(undefined),
+    const issued = await issue();
+    const [key, thumbKey] = await Promise.all([
+      post(img.full, issued.ticket, issued.uploadUrl, target, false),
+      img.thumb ? post(img.thumb, issued.ticket, issued.uploadUrl, target, true) : Promise.resolve(undefined),
     ]);
-    await save({ album: target, storageId, thumbId, width: img.width, height: img.height });
+    await save({ album: target, key, thumbKey, width: img.width, height: img.height });
   };
 
   const onFiles = async (list: FileList | null) => {
@@ -68,6 +81,7 @@ export function Uploader({ album, albumLabel, canUpload }: UploaderProps) {
         } catch (err) {
           state.failed++;
           if (err instanceof ConvexError) lastError = String(err.data);
+          else if (err instanceof Error) lastError = err.message;
         }
         state.done++;
         setProgress({ ...state });

@@ -1,0 +1,9 @@
+{
+  "name": "album-caro",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-26",
+  "workers_dev": true,
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "album-caro-hernan" }
+  ]
+}
